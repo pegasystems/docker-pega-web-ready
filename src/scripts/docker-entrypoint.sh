@@ -447,6 +447,12 @@ if [ -z "${IS_PEGA_25_OR_LATER}" ]; then
   if [[ "${pega_version}" > "08-25-01" ]] || [ "${pega_version}" = "08-25-01" ]; then
     export IS_PEGA_25_OR_LATER=true
   fi
+
+    if [[ "${pega_version}" > "08-27-01" ]] || [ "${pega_version}" = "08-27-01" ]; then
+      # This is an interim measure to to workaround a conflict between the PegaRASP agent
+      # and the JMX connection.  This will be removed prior to Pega 27.
+      export USE_CUSTOM_JMX_CONNECTION=true
+    fi
 fi
 echo "IS_PEGA_25_OR_LATER is '${IS_PEGA_25_OR_LATER}'"
 
