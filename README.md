@@ -76,6 +76,24 @@ Important additional notes when building your Pega web-ready image with a Fedora
     If you use some alternate tool for curl, change the curl reference accordingly. Alternatively, you can also include the required jars in the base image.
 
 
+## Building and testing this repository
+
+### Prerequisites
+
+* [Docker](https://docs.docker.com/get-docker/)
+* `make`
+* A JDK on your machine for the `versionchecker` Gradle build that `make image` runs first. Gradle 8.10 runs on JDK 8 to 22 (not newer), and the project compiles against a JDK 11 toolchain (`versionchecker/build.gradle.kts`), so have JDK 11 available. CI installs JDK 11 and 17. This is separate from the JDK inside the images, which comes from the Docker base images.
+* [container-structure-test](https://github.com/GoogleContainerTools/container-structure-test#installation), which `make test` uses to validate the images. It must be on your `PATH`.
+
+### Make targets
+
+```bash
+$ make image   # (same as `make all`) builds the versionchecker project and the images: 3-jdk11 (Tomcat 9), 3-jdk17 (Tomcat 9, also tagged latest) and 3-jdk21 (Tomcat 10)
+$ make test    # runs `make image`, then runs the container-structure-test cases in the tests directory
+```
+
+You can override `IMAGE_NAME` (default `pega-ready`), `MAJOR_MINOR` and `VERSION` through environment variables, for example `IMAGE_NAME=my-pega-ready make test`. `make push` tags and pushes the images to the registry that `IMAGE_NAME` refers to.
+
 ## User access and control considerations for this image
 
 Pega provides this *web-ready* Docker image with built-in user privileges - pegauser:pegauser (9001:9001) which allows you to set default, limited user access policies, so file system access can be controlled by non-root users who deploy the image. The image only provides required file access to pegauser:pegauser. When you build your pega deployment Docker image from this *web-ready*, you should consider adding any user access and control restrictions within the image such as required roles ot priveleges for file or directory access and ownership. 
@@ -86,6 +104,7 @@ For clients who need to build their own deployment image, Pega recommends buildi
 
 To build the Pega image on JDK 11, use `pegasystems/pega-ready:3-jdk11` as the base image.
 To build the Pega image on JDK 17, use `pegasystems/pega-ready:3-jdk17` as the base image.
+To build the Pega image on JDK 21, use `pegasystems/pega-ready:3-jdk21` as the base image.
 Currently, the `latest` tag points to the Pega image on JDK 17, but it may point to later versions in the future, so as a best practice, use tags that specify the version you want to deploy.
 
 ```Dockerfile
@@ -96,7 +115,7 @@ COPY /path/to/prweb.war /prweb.war
 RUN mkdir prweb
 RUN unzip -q -o prweb.war -d /prweb
 
-# Building the Pega image on JDK 11. To use images on JDK 17, use the tag 3-jdk17.
+# Building the Pega image on JDK 11. To use images on JDK 17 or JDK 21, use the tag 3-jdk17 or 3-jdk21.
 FROM pegasystems/pega-ready:3-jdk11 
 
 # Copy prweb to tomcat webapps directory
