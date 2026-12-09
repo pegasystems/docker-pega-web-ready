@@ -152,6 +152,24 @@ Mount point 	| Purpose
 `/opt/pega/kafkadata` 	| Used to persist Kafka data when you run stream nodes.
 `/heapdumps` 	| Used as the default output directory when you generate a heapdump.
 `/search_index`	| Used to persist a search index when the node hosts searched.
+`/opt/pega/config` 	| Used to inject configuration files into the container. See [Configuration files](#configuration-files).
+
+## Configuration files
+
+Pega and Tomcat settings can be supplied in several ways. Use the following guidance to choose where a setting belongs.
+
+Mechanism | Use it for
+--- | ---
+`prweb.xml` (`tomcat-conf/Catalina/localhost/prweb.xml`, built into the image) | Settings that Pega requires to run in a container, for all node types. It is part of the image and is not meant to be changed when the container starts.
+`context.xml` | Apache Tomcat configuration, such as the JDBC data source. Mount your own file, otherwise it is generated from the `context.xml.tmpl` template and the environment variables.
+`prconfig.xml` | Pega configuration for a deployment tier or environment. Mount your own file, otherwise the default one inside the Pega `.war` is used.
+`JAVA_OPTS` / `CATALINA_OPTS` | Individual JVM or system properties for a plain `docker run` or an orchestration that cannot mount files.
+
+To inject a file, mount it in `/opt/pega/config` with one of the supported names, for example `prconfig.xml`, `prlog4j2.xml`, `context.xml`, `server.xml`, `web.xml`, `tomcat-users.xml`, `catalina.properties`, `prbootstrap.properties` or `java.security.overwrite`. The entrypoint copies each file to its target location when the container starts. For `web.xml`, you can instead set `WEB_XML_SNIPPET` to insert extra text into the existing file.
+
+If the files are gzip-compressed and base64-encoded, set `IS_PEGA_CONFIG_COMPRESSED` to `true` and the entrypoint decodes them first.
+
+When you deploy with the Pega Helm charts, you do not mount these files yourself. The charts inject them through a ConfigMap. For the chart parameters, see [Pega configuration files](https://github.com/pegasystems/pega-helm-charts/blob/master/charts/pega/README.md#pega-configuration-files) in the pega-helm-charts repository.
 
 ## Environment variables
 
