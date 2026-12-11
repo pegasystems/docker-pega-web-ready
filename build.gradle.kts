@@ -6,12 +6,12 @@ import com.bmuschko.gradle.docker.tasks.image.DockerBuildImage
 import com.bmuschko.gradle.docker.tasks.image.DockerPullImage
 import com.bmuschko.gradle.docker.tasks.image.DockerRemoveImage
 import com.github.dockerjava.api.exception.NotFoundException
-import java.net.URI
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
 import java.nio.file.attribute.PosixFilePermission
-import java.util.Properties
+import java.util.*
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
-import kotlin.io.path.outputStream
 import kotlin.io.path.setPosixFilePermissions
 
 
@@ -97,20 +97,39 @@ dependencies{
 }
 
 val downloadContainerStructureTestBinary by tasks.registering {
+    val execOperations = objects.newInstance<ExecOperationsProvider>().getExecOperations()
     val outputFile = layout.buildDirectory.file("bin/container-structure-test")
     outputs.file(outputFile)
 
     doLast {
+        val stdout = ByteArrayOutputStream()
         val realOutputFile = outputFile.get().asFile.toPath()
         realOutputFile.deleteIfExists()
         realOutputFile.parent.createDirectories()
+        val imageTestRegistryHost = imageProps.getProperty("image-test.registryUrl")
+        val imageTestDockerImage = imageProps.getProperty("image-test.image")
+        val requiresAuth = imageProps.getProperty("image-test.requiresAuth").toBoolean()
 
-        URI("https://storage.googleapis.com/container-structure-test/latest/container-structure-test-linux-amd64").toURL()
-            .openStream().use { inStr ->
-                realOutputFile.outputStream().use { outStr ->
-                    inStr.copyTo(outStr)
-                }
+        if (requiresAuth) {
+            execOperations.exec {
+                workingDir(".")
+                commandLine("docker", "login", imageTestRegistryHost, "-u", dockerRegistryUser, "-p", dockerRegistryPassword)
             }
+        }
+        execOperations.exec {
+            workingDir(".")
+            commandLine("docker", "create", imageTestDockerImage)
+            standardOutput = stdout
+        }
+        val containerId = stdout.toString(StandardCharsets.UTF_8).trim()
+        execOperations.exec {
+            workingDir(".")
+            commandLine("docker", "cp", "${containerId}:/ko-app/container-structure-test", realOutputFile.parent.toAbsolutePath().toString())
+        }
+        execOperations.exec {
+            workingDir(".")
+            commandLine("docker", "rm", containerId)
+        }
 
         realOutputFile.setPosixFilePermissions(
             setOf(
