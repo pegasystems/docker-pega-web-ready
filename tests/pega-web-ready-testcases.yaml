@@ -260,7 +260,34 @@ commandTests:
     command: "echo"
     args: ["$CATALINA_HOME"]
     expectedOutput: ["/usr/local/tomcat"]
-# Verify Nodetype initialization    
+# Verify JDK-specific JVM options
+  - name: "Unsafe memory access is allowed only on JDK 25 or later"
+    command: "bash"
+    args:
+      - -c
+      - |
+        set -e
+        mkdir -p /tmp/fake-jdk
+        cat > /tmp/fake-jdk/java <<'EOF'
+        #!/bin/bash
+        echo "openjdk version \"$TEST_JDK_VERSION\" 2025-09-16" >&2
+        EOF
+        chmod +x /tmp/fake-jdk/java
+        export PATH="/tmp/fake-jdk:$PATH"
+        for TEST_JDK_VERSION in 11.0.25 17.0.13 21.0.5 23 24.0.2 25.0.1 26; do
+          export TEST_JDK_VERSION
+          for custom_opts in "" "--sun-misc-unsafe-memory-access=warn"; do
+            actual=$(JAVA_OPTS="$custom_opts" bash -c 'source /usr/local/tomcat/bin/setenv.sh >/dev/null && printf "%s" "$JAVA_OPTS"')
+            if [ "${TEST_JDK_VERSION%%.*}" -ge 25 ]; then
+              [[ "$actual" == "--sun-misc-unsafe-memory-access=allow "*"$custom_opts"* ]] || { echo "JDK $TEST_JDK_VERSION: expected allow before <$custom_opts>, got <$actual>"; exit 1; }
+            else
+              [[ "$actual" != *"--sun-misc-unsafe-memory-access=allow"* ]] || { echo "JDK $TEST_JDK_VERSION: option must not be added, got <$actual>"; exit 1; }
+            fi
+          done
+        done
+    exitCode: 0
+
+# Verify Nodetype initialization
   - name: "NodeType initialization check"
     envVars:
     - key: "JDBC_URL"
