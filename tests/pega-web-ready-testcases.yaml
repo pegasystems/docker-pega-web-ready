@@ -260,40 +260,28 @@ commandTests:
     command: "echo"
     args: ["$CATALINA_HOME"]
     expectedOutput: ["/usr/local/tomcat"]
-# Verify version-specific JVM options
-  - name: "Unsafe memory access is allowed only for detected Pega 27 or later"
-    envVars:
-      - key: "JDBC_URL"
-        value: "jdbc:postgresql://localhost:5432/pegadb"
-      - key: "JDBC_CLASS"
-        value: "org.postgresql.Driver"
-      - key: "IS_PEGA_25_OR_LATER"
-        value: ""
+# Verify JDK-specific JVM options
+  - name: "Unsafe memory access is allowed only on JDK 25 or later"
     command: "bash"
     args:
       - -c
       - |
         set -e
-        mkdir -p /tmp/version-checker
-        cat > /tmp/version-checker/java <<'EOF'
+        mkdir -p /tmp/fake-jdk
+        cat > /tmp/fake-jdk/java <<'EOF'
         #!/bin/bash
-        printf '%s\n' "$TEST_PEGA_VERSION" > "${@: -1}"
+        echo "openjdk version \"$TEST_JDK_VERSION\" 2025-09-16" >&2
         EOF
-        chmod +x /tmp/version-checker/java
-        export PATH="/tmp/version-checker:$PATH"
-        for TEST_PEGA_VERSION in 08-24-01 08-25-01 08-26-01 08-27-01 08-27-02 08-28-01; do
-          export TEST_PEGA_VERSION
-          for JAVA_OPTS in "" "-Dtest.options=preserved"; do
-            export JAVA_OPTS
-            expected="$JAVA_OPTS"
-            case "$TEST_PEGA_VERSION" in
-              08-27-*|08-28-*) expected="$expected --sun-misc-unsafe-memory-access=allow" ;;
-            esac
-            output=$(/scripts/docker-entrypoint.sh bash -c 'printf "<%s>\n" "$JAVA_OPTS"')
-            actual=$(printf '%s\n' "$output" | tail -n 1)
-            if [ "$actual" != "<$expected>" ]; then
-              printf 'Unexpected JAVA_OPTS for %s: expected <%s>, got <%s>\n' "$TEST_PEGA_VERSION" "$expected" "$actual"
-              exit 1
+        chmod +x /tmp/fake-jdk/java
+        export PATH="/tmp/fake-jdk:$PATH"
+        for TEST_JDK_VERSION in 11.0.25 17.0.13 21.0.5 23 24.0.2 25.0.1 26; do
+          export TEST_JDK_VERSION
+          for custom_opts in "" "--sun-misc-unsafe-memory-access=warn"; do
+            actual=$(JAVA_OPTS="$custom_opts" bash -c 'source /usr/local/tomcat/bin/setenv.sh >/dev/null && printf "%s" "$JAVA_OPTS"')
+            if [ "${TEST_JDK_VERSION%%.*}" -ge 25 ]; then
+              [[ "$actual" == "--sun-misc-unsafe-memory-access=allow "*"$custom_opts"* ]] || { echo "JDK $TEST_JDK_VERSION: expected allow before <$custom_opts>, got <$actual>"; exit 1; }
+            else
+              [[ "$actual" != *"--sun-misc-unsafe-memory-access=allow"* ]] || { echo "JDK $TEST_JDK_VERSION: option must not be added, got <$actual>"; exit 1; }
             fi
           done
         done

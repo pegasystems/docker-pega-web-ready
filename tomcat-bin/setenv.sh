@@ -74,6 +74,12 @@ if [ "${jdk_major_version}" -ge 21 ] 2>/dev/null; then
   JAVA_OPTS="-XX:G1ReservePercent=15 ${JAVA_OPTS}"
 fi
 
+# Keep sun.misc.Unsafe memory access enabled (JEP 471/498). Temporary workaround for Apache Arrow, which fails on
+# Java 25+ because Netty 4.2 stops using Unsafe there unless this option is set explicitly.
+if [ "${jdk_major_version}" -ge 25 ] 2>/dev/null; then
+  JAVA_OPTS="--sun-misc-unsafe-memory-access=allow ${JAVA_OPTS}"
+fi
+
 echo "JAVA_OPTS: \"${JAVA_OPTS}\""
 export  JAVA_OPTS
 
