@@ -260,7 +260,46 @@ commandTests:
     command: "echo"
     args: ["$CATALINA_HOME"]
     expectedOutput: ["/usr/local/tomcat"]
-# Verify Nodetype initialization    
+# Verify version-specific JVM options
+  - name: "Unsafe memory access is allowed only for detected Pega 27 or later"
+    envVars:
+      - key: "JDBC_URL"
+        value: "jdbc:postgresql://localhost:5432/pegadb"
+      - key: "JDBC_CLASS"
+        value: "org.postgresql.Driver"
+      - key: "IS_PEGA_25_OR_LATER"
+        value: ""
+    command: "bash"
+    args:
+      - -c
+      - |
+        set -e
+        mkdir -p /tmp/version-checker
+        cat > /tmp/version-checker/java <<'EOF'
+        #!/bin/bash
+        printf '%s\n' "$TEST_PEGA_VERSION" > "${@: -1}"
+        EOF
+        chmod +x /tmp/version-checker/java
+        export PATH="/tmp/version-checker:$PATH"
+        for TEST_PEGA_VERSION in 08-24-01 08-25-01 08-26-01 08-27-01 08-27-02 08-28-01; do
+          export TEST_PEGA_VERSION
+          for JAVA_OPTS in "" "-Dtest.options=preserved"; do
+            export JAVA_OPTS
+            expected="$JAVA_OPTS"
+            case "$TEST_PEGA_VERSION" in
+              08-27-*|08-28-*) expected="$expected --sun-misc-unsafe-memory-access=allow" ;;
+            esac
+            output=$(/scripts/docker-entrypoint.sh bash -c 'printf "<%s>\n" "$JAVA_OPTS"')
+            actual=$(printf '%s\n' "$output" | tail -n 1)
+            if [ "$actual" != "<$expected>" ]; then
+              printf 'Unexpected JAVA_OPTS for %s: expected <%s>, got <%s>\n' "$TEST_PEGA_VERSION" "$expected" "$actual"
+              exit 1
+            fi
+          done
+        done
+    exitCode: 0
+
+# Verify Nodetype initialization
   - name: "NodeType initialization check"
     envVars:
     - key: "JDBC_URL"

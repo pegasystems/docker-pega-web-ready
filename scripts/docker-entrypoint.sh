@@ -448,6 +448,11 @@ if [ -z "${IS_PEGA_25_OR_LATER}" ]; then
   if [[ "${pega_version}" > "08-25-01" ]] || [ "${pega_version}" = "08-25-01" ]; then
     export IS_PEGA_25_OR_LATER=true
   fi
+
+  if [[ "${pega_version}" > "08-27-01" ]] || [ "${pega_version}" = "08-27-01" ]; then
+    # Temporary workaround for Apache Arrow on Java 25; remove after upgrading to an Arrow release without sun.misc.Unsafe.
+    export JAVA_OPTS="${JAVA_OPTS} --sun-misc-unsafe-memory-access=allow"
+  fi
 fi
 echo "IS_PEGA_25_OR_LATER is '${IS_PEGA_25_OR_LATER}'"
 
